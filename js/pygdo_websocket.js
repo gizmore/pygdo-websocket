@@ -7,6 +7,7 @@ window.gdo.ws = {
     autoconnect: 0,
     connecting: null,
     proto: null,
+    widget: null,
 
     appendLog: function(log, text) {
         if(log) {
@@ -18,9 +19,31 @@ window.gdo.ws = {
 
     appendRenderedLog: function(log, html) {
         if(log) {
-            log.insertAdjacentHTML('beforeend', String(html).replace(/(?:\r\n|\r|\n)+$/, ''));
-            log.appendChild(document.createTextNode("\n"));
+            const reply = window.gdo.ws.latestReply(log);
+            if (reply) reply.replaceChildren();
+            const target = reply || log;
+            target.insertAdjacentHTML('beforeend', String(html).replace(/(?:\r\n|\r|\n)+$/, ''));
+            if (!reply) target.appendChild(document.createTextNode("\n"));
         }
+    },
+
+    latestReply: function(log) {
+        return log?.dataset?.wsLatest !== undefined ? log.querySelector('[data-ws-reply]') : null;
+    },
+
+    logElement: function() {
+        return this.widget ? this.widget.querySelector('[data-ws-log]') : document.getElementById('ws_log');
+    },
+
+    embed: function(widget) {
+        if (this.widget || this.ws) return;
+        this.widget = widget;
+        const button = widget.querySelector('[data-ws-open-chat]');
+        const template = widget.querySelector('template');
+        widget.appendChild(template.content.cloneNode(true));
+        button.hidden = true;
+        this.init();
+        widget.querySelector('[data-ws-cmdline]').focus();
     },
 
     gdo_init: function() {
@@ -33,7 +56,7 @@ window.gdo.ws = {
     },
 
     init: function() {
-        const line = document.getElementById('ws_cmdline');
+        const line = this.widget ? this.widget.querySelector('[data-ws-cmdline]') : document.getElementById('ws_cmdline');
         const form = line && line.form;
         if(form && !form.dataset.gdoWebsocketBound) {
             form.dataset.gdoWebsocketBound = '1';
@@ -79,7 +102,7 @@ window.gdo.ws = {
             }
         });
         ws.addEventListener("message", (e) => {
-            let log = document.getElementById('ws_log');
+            const log = window.gdo.ws.logElement();
             if(log) {
                 window.gdo.ws.appendRenderedLog(log, e.data);
             } else {
@@ -92,20 +115,33 @@ window.gdo.ws = {
     },
     sendAuth: function(ws) {
         if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send(window.gdo.ws.cookie);
+            const {cookie, widget} = this;
+            ws.send(widget ? `ws-embed:${widget.dataset.wsChat}:${widget.dataset.wsSignature}:${cookie}` : cookie);
         }
     },
     send: function(data, ws) {
-        let log = document.getElementById('ws_log');
+        const log = this.logElement();
+        const reply = window.gdo.ws.latestReply(log);
         ws = ws || window.gdo.ws.ws;
         if (!ws || ws.readyState !== WebSocket.OPEN) {
             console.warn('WebSocket is not open; message was not sent.');
-            window.gdo.ws.appendLog(log, 'Not connected; command was not sent.');
+            if (reply) reply.textContent = 'Not connected; command was not sent.';
+            else window.gdo.ws.appendLog(log, 'Not connected; command was not sent.');
             return false;
         }
         ws.send(data);
-        window.gdo.ws.appendLog(log, " > " + data);
+        if (reply) {
+            log.querySelector('[data-ws-input]').textContent = '> ' + data;
+            reply.replaceChildren();
+        } else window.gdo.ws.appendLog(log, " > " + data);
         return true;
     },
 
 };
+
+if (typeof document !== 'undefined') {
+    document.addEventListener?.('click', (event) => {
+        const button = event.target.closest('[data-ws-open-chat]');
+        if (button && !button.hidden) window.gdo.ws.embed(button.closest('[data-ws-chat]'));
+    });
+}

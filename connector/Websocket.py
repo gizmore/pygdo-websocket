@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 
 from gdo.core.GDO_Session import GDO_Session
 from gdo.core.GDO_User import GDO_User
+from gdo.websocket.ChatPolicy import INHERIT_POLICY, parse_auth
 
 if TYPE_CHECKING:
     from gdo.websocket.module_websocket import module_websocket
@@ -123,7 +124,12 @@ class Websocket(Connector):
         wsh: WebSocketHandler = address['handler']
         Application.init_thread(threading.current_thread())
         if not hasattr(wsh, 'gdo_user'):
-            session = GDO_Session.for_cookie(msg, False)
+            auth = parse_auth(msg)
+            if auth is None:
+                wsh.send_close(1008, b'Invalid chat policy')
+                return
+            cookie, policy = auth
+            session = GDO_Session.for_cookie(cookie, False)
             session_user = self.authenticated_session_user(session)
             if session_user is None:
                 Logger.message('Rejected WebSocket client without an authenticated session.')
@@ -133,16 +139,31 @@ class Websocket(Connector):
             user._authenticated = session_user._authenticated
             Application.set_current_user(user)
             wsh.gdo_user = user
+            wsh.gdo_chat_policy = policy
             user._network_user = wsh
             self.handlers[user] = user
-            wsh.send_message(t('msg_welcome_ws', (user.render_name(),)))
+            dog_allowed = policy[0] != '0' and self.module_websocket().cfg_allow_dog_cmds()
+            welcome = 'msg_welcome_ws' if dog_allowed else 'msg_welcome_ws_chat'
+            wsh.send_message(t(welcome, (user.render_name(),)))
         else:
             user = wsh.gdo_user
             Logger.debug(f'WS << {user.render_name()} << {msg}')
             Application.tick()
             Application.init_common()
             Application.set_current_user(user)
+            mod = self.module_websocket()
+            dog, ai, force = getattr(wsh, 'gdo_chat_policy', INHERIT_POLICY)
+            is_command = msg.startswith(self._server.get_trigger())
+            if is_command and (dog == '0' or not mod.cfg_allow_dog_cmds()):
+                wsh.send_message(t('err_ws_dog_cmds_disabled'))
+                return
+            ai_allowed = ai != '0' and mod.cfg_allow_mira_ai()
+            if not is_command and not ai_allowed:
+                wsh.send_message(t('err_ws_mira_ai_disabled'))
+                return
             message = Message(msg, Mode.render_html).env_user(user, True).env_server(self._server).env_mode(Mode.render_html)
+            message._ws_allow_mira_ai = ai_allowed
+            message._ws_all_to_mira = not is_command and (mod.cfg_all_to_mira() if force == '-' else force == '1')
             Application.MESSAGES.put(message)
 
     async def gdo_send_to_user(self, msg: Message, notice: bool=False):

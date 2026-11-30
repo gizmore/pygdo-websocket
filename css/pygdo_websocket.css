@@ -1,12 +1,17 @@
- #ws_log {
+#ws_log, .ws-chat-log {
     white-space: pre-wrap;
- }
+}
+
+.ws-chat-log {
+    max-height: 16rem;
+    overflow: auto;
+}
 
 /* Server-rendered HTML must not inherit the log's preformatted whitespace. */
-#ws_log :not(pre):not(code) {
+#ws_log :not(pre):not(code), .ws-chat-log :not(pre):not(code) {
     white-space: normal;
 }
 
-#ws_log pre, #ws_log code {
+#ws_log pre, #ws_log code, .ws-chat-log pre, .ws-chat-log code {
     white-space: pre-wrap;
 }

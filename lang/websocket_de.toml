@@ -1,0 +1,5 @@
+ws_open_chat = "Chat öffnen"
+ws_chat_sign_in = "Melde dich an, um den Chat zu öffnen."
+ws_chat_unavailable = "Der Chat ist in dieser Sitzung nicht verfügbar."
+ws_chat_message = "Nachricht"
+ws_chat_send = "Senden"
