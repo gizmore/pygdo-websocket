@@ -1,3 +1,4 @@
+info_websocket_raw = "Dieser WebSocket-Connector ist ein textbasierter Client, ähnlich wie IRC und andere zeilenbasierte Chats. Das Befehlspräfix hier ist %s. Probiere zum Beispiel %shelp."
 ws_open_chat = "Chat öffnen"
 ws_chat_sign_in = "Melde dich an, um den Chat zu öffnen."
 ws_chat_unavailable = "Der Chat ist in dieser Sitzung nicht verfügbar."

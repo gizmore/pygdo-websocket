@@ -1,12 +1,10 @@
-from gdo.base.Application import Application
 from gdo.base.GDT import GDT
+from gdo.core.GDO_Server import GDO_Server
 from gdo.core.GDT_Container import GDT_Container
 from gdo.core.GDT_String import GDT_String
-from gdo.core.GDT_Text import GDT_Text
 from gdo.form.GDT_Form import GDT_Form
 from gdo.form.MethodForm import MethodForm
 from gdo.message.GDT_PRE import GDT_PRE
-from gdo.ui.GDT_Page import GDT_Page
 
 
 class raw(MethodForm):
@@ -19,7 +17,9 @@ class raw(MethodForm):
         return 'guest,member'
 
     def gdo_create_form(self, form: GDT_Form) -> None:
-        form.text('info_websocket_raw')
+        server = GDO_Server.get_by_connector('websocket')
+        trigger = server.get_trigger() if server else '$'
+        form.text('info_websocket_raw', (trigger, trigger), escaped=True)
         form.add_fields(
             GDT_String('ws_cmdline').not_null(),
         )

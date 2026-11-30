@@ -10,7 +10,7 @@ from gdo.base.Logger import Logger
 from gdo.base.Message import Message
 from gdo.base.Render import Mode
 from gdo.base.Trans import t
-from gdo.base.Util import module_enabled
+from gdo.base.Util import html, module_enabled
 from gdo.core.Connector import Connector
 from gdo.core.GDT_UserType import GDT_UserType
 
@@ -143,8 +143,10 @@ class Websocket(Connector):
             user._network_user = wsh
             self.handlers[user] = user
             dog_allowed = policy[0] != '0' and self.module_websocket().cfg_allow_dog_cmds()
-            welcome = 'msg_welcome_ws' if dog_allowed else 'msg_welcome_ws_chat'
-            wsh.send_message(t(welcome, (user.render_name(),)))
+            if dog_allowed:
+                wsh.send_message(t('msg_welcome_ws', (user.render_name(), html(self._server.get_trigger()))))
+            else:
+                wsh.send_message(t('msg_welcome_ws_chat', (user.render_name(),)))
         else:
             user = wsh.gdo_user
             Logger.debug(f'WS << {user.render_name()} << {msg}')
