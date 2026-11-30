@@ -10,7 +10,9 @@ from gdo.base.Logger import Logger
 from gdo.base.Message import Message
 from gdo.base.Render import Mode
 from gdo.base.Trans import t
+from gdo.base.Util import module_enabled
 from gdo.core.Connector import Connector
+from gdo.core.GDT_UserType import GDT_UserType
 
 from typing import TYPE_CHECKING
 
@@ -94,12 +96,20 @@ class Websocket(Connector):
         return user
 
     @staticmethod
+    def can_chat(user: GDO_User | None) -> bool:
+        if not user or not user.is_persisted() or not user.is_user() or not user.is_authenticated():
+            return False
+        if user.is_type(GDT_UserType.GUEST):
+            return module_enabled('login') and bool(user.get_setting_val('password'))
+        return True
+
+    @staticmethod
     def authenticated_session_user(session: GDO_Session) -> GDO_User | None:
         """Return a valid session-bound guest or member, never an anonymous session."""
-        user = session.get_user()
-        if not session.is_persisted() or not user.is_persisted() or not user.is_user():
+        if not session.is_persisted():
             return None
-        return user
+        user = session.get_user()
+        return user if Websocket.can_chat(user) else None
 
     def client_left(self, address, ws):
         Logger.debug(f'Client left: {address}')
