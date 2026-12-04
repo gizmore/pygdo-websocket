@@ -126,12 +126,14 @@ class Websocket(Connector):
         if not hasattr(wsh, 'gdo_user'):
             auth = parse_auth(msg)
             if auth is None:
+                self.message_flow('in', 'session', 'rejected', event='auth', layer='adapter')
                 wsh.send_close(1008, b'Invalid chat policy')
                 return
             cookie, policy = auth
             session = GDO_Session.for_cookie(cookie, False)
             session_user = self.authenticated_session_user(session)
             if session_user is None:
+                self.message_flow('in', 'session', 'rejected', event='auth', layer='adapter')
                 Logger.message('Rejected WebSocket client without an authenticated session.')
                 wsh.send_close(1008, b'Authentication required')
                 return
@@ -142,14 +144,14 @@ class Websocket(Connector):
             wsh.gdo_chat_policy = policy
             user._network_user = wsh
             self.handlers[user] = user
+            self.message_flow('in', 'session', 'accepted', event='auth', layer='adapter')
             dog_allowed = policy[0] != '0' and self.module_websocket().cfg_allow_dog_cmds()
             if dog_allowed:
-                wsh.send_message(t('msg_welcome_ws', (user.render_name(), html(self._server.get_trigger()))))
+                self.send_control(wsh, t('msg_welcome_ws', (user.render_name(), html(self._server.get_trigger()))), 'welcome')
             else:
-                wsh.send_message(t('msg_welcome_ws_chat', (user.render_name(),)))
+                self.send_control(wsh, t('msg_welcome_ws_chat', (user.render_name(),)), 'welcome')
         else:
             user = wsh.gdo_user
-            Logger.debug(f'WS << {user.render_name()} << {msg}')
             Application.tick()
             Application.init_common()
             Application.set_current_user(user)
@@ -157,11 +159,13 @@ class Websocket(Connector):
             dog, ai, force = getattr(wsh, 'gdo_chat_policy', INHERIT_POLICY)
             is_command = msg.startswith(self._server.get_trigger())
             if is_command and (dog == '0' or not mod.cfg_allow_dog_cmds()):
-                wsh.send_message(t('err_ws_dog_cmds_disabled'))
+                self.message_flow('in', 'session', 'rejected', event='command_policy', layer='adapter')
+                self.send_control(wsh, t('err_ws_dog_cmds_disabled'), 'policy_reply')
                 return
             ai_allowed = ai != '0' and mod.cfg_allow_mira_ai()
             if not is_command and not ai_allowed:
-                wsh.send_message(t('err_ws_mira_ai_disabled'))
+                self.message_flow('in', 'session', 'rejected', event='chat_policy', layer='adapter')
+                self.send_control(wsh, t('err_ws_mira_ai_disabled'), 'policy_reply')
                 return
             message = Message(msg, Mode.render_html).env_user(user, True).env_server(self._server).env_mode(Mode.render_html)
             message._ws_allow_mira_ai = ai_allowed
@@ -169,9 +173,16 @@ class Websocket(Connector):
             Application.MESSAGES.put(message)
 
     async def gdo_send_to_user(self, msg: Message, notice: bool=False):
-        Logger.debug(f'WS >> {msg._env_user.render_name()} >> {msg._result}')
         msg._env_user._network_user.send_message(msg._result)
+
+    def send_control(self, handler, text, event):
+        try:
+            handler.send_message(text)
+        except Exception as error:
+            self.message_flow('out', 'session', 'failed', event=event, layer='adapter', error=error)
+            raise
+        self.message_flow('out', 'session', 'handoff', event=event, layer='adapter')
 
     async def broadcast(self, msg: str):
         for user in self.handlers.values():
-            user._network_user.send_message(msg)
+            self.send_control(user._network_user, msg, 'broadcast')
