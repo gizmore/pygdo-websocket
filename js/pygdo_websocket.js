@@ -133,7 +133,10 @@ window.gdo.ws = {
         if (reply) {
             log.querySelector('[data-ws-input]').textContent = '> ' + data;
             reply.replaceChildren();
-        } else window.gdo.ws.appendLog(log, " > " + data);
+        } else {
+            if (log && !this.widget) log.appendChild(document.createElement('hr'));
+            window.gdo.ws.appendLog(log, " > " + data);
+        }
         return true;
     },
 

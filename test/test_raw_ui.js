@@ -15,6 +15,7 @@ test('form submission sends once, retaining commands while disconnected', () => 
     const document = {
         getElementById: id => id === 'ws_cmdline' ? line : id === 'ws_log' ? log : null,
         createTextNode: text => text,
+        createElement: tagName => ({tagName}),
     };
     const window = {gdo: {}};
     const context = {window, document, console, WebSocket: {OPEN: 1, CONNECTING: 0}};
@@ -26,15 +27,16 @@ test('form submission sends once, retaining commands while disconnected', () => 
     onSubmit({preventDefault: () => { prevented = true; }});
     assert.equal(prevented, true);
     assert.equal(line.value, '');
-    assert.deepEqual(output, ['sent:$servers', ' > $servers\n']);
+    assert.deepEqual(output, ['sent:$servers', {tagName: 'hr'}, ' > $servers\n']);
     line.value = 'hello duck';
     onSubmit({preventDefault() {}});
-    assert.equal(output.at(-2), 'sent:hello duck');
+    assert.deepEqual(output.slice(-3), ['sent:hello duck', {tagName: 'hr'}, ' > hello duck\n']);
     line.value = '$help';
     socket.readyState = 3;
     onSubmit({preventDefault() {}});
     assert.equal(line.value, '$help');
     assert.match(output.at(-1), /not sent/);
+    assert.equal(output.filter(node => node.tagName === 'hr').length, 2);
 });
 
 test('livestream replaces the previous input and reply without changing raw chat', () => {
