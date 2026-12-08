@@ -95,7 +95,7 @@ class module_websocket(GDO_Module):
                 'serv_connector': 'websocket',
             }).insert()
 
-    def gdo_init(self):
+    def gdo_init_gdts(self):
         Connector.register(Websocket)
 
     def gdo_load_scripts(self, page: 'GDT_Page'):
