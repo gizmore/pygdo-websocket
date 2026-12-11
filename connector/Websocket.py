@@ -30,6 +30,10 @@ class Websocket(Connector):
     handlers: dict[str,GDO_User]
     inited: bool
 
+    @classmethod
+    def gdo_launch_level(cls) -> int:
+        return 2
+
     def __init__(self):
         super().__init__()
         self.handlers = {}
